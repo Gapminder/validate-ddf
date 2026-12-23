@@ -18,6 +18,10 @@ import Data.Show.Generic (genericShow)
 import Data.String as Str
 import Data.String.NonEmpty (NonEmptyString, fromString)
 import Data.String.NonEmpty.Internal (NonEmptyString(..))
+import Data.String.Regex (Regex)
+import Data.String.Regex as Regex
+import Data.String.Regex.Flags (noFlags)
+import Data.String.Regex.Unsafe (unsafeRegex)
 import Data.Validation.Issue (Issue(..), Issues, mkIssueWithValue, withConcept, withMessage)
 import Data.Validation.Registry (ErrorCode(..))
 import Data.Validation.Semigroup (V, invalid)
@@ -158,14 +162,17 @@ parseBoolVal "false" = pure $ BoolVal false
 parseBoolVal "False" = pure $ BoolVal false
 parseBoolVal x = invalid [ mkIssueWithValue E_VAL_BOOL x ]
 
--- Num.fromString use parseFloat() from js which allows whitespace prefix and other chars at
--- the end.
--- TODO: Need to find a better way or write my own
+-- | The whole cell must be a plain number, like -12, 3.14, .5 or 1.5e-3.
+numberPattern :: Regex
+numberPattern = unsafeRegex "^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$" noFlags
+
+-- Num.fromString uses parseFloat() from js, which stops at the first character it doesn't
+-- know: "1,234" becomes 1. So the format is checked first.
 parseNumVal :: String -> V Issues Value
-parseNumVal input =
-  case Num.fromString input of
-    Nothing -> invalid [ mkIssueWithValue E_VAL_NUM input ]
-    Just n -> pure $ NumVal n
+parseNumVal input
+  | Regex.test numberPattern input
+  , Just n <- Num.fromString input = pure $ NumVal n
+  | otherwise = invalid [ mkIssueWithValue E_VAL_NUM input ]
 
 -- TODO add more complex time parser.
 parseTimeVal :: ValueParser
