@@ -25,21 +25,20 @@ spec =
         for_ invalidNums \s -> do
           parseNumVal s `shouldNotSatisfy` isValid
 
-      pending "should reject numbers with trailing garbage (requires stricter parsing in purescript-numbers)"
-      -- These currently pass because Num.fromString uses parseFloat()
-      -- which stops at invalid characters: "12.34.56" -> 12.34, "1,234" -> 1.0
-      -- Need to fix upstream in purescript-numbers to use Number() instead
-      -- do
-      --   let
-      --     invalidNums =
-      --       [ "12.34.56"  -- multiple dots
-      --       , "123abc"    -- trailing letters
-      --       , "123.45x"   -- trailing char after decimal
-      --       , "1,234"     -- comma separator (parseFloat stops at comma)
-      --       , "  123  "   -- whitespace (depending on desired behavior)
-      --       ]
-      --   for_ invalidNums \s -> do
-      --     parseNumVal s `shouldNotSatisfy` isValid
+      it "should reject numbers with trailing garbage" do
+        let
+          invalidNums =
+            [ "12.34.56" -- multiple dots
+            , "123abc" -- trailing letters
+            , "123.45x" -- trailing char after decimal
+            , "1,234" -- thousands separator
+            , "1,5" -- decimal comma
+            , "12%" -- percent sign
+            , "10 353 442" -- spaces between thousands
+            , "  123  " -- whitespace around
+            ]
+        for_ invalidNums \s -> do
+          parseNumVal s `shouldNotSatisfy` isValid
 
       it "should accept valid numbers" do
         let
@@ -51,6 +50,9 @@ spec =
             , "-0.5"
             , "1e10"
             , "1.5e-3"
+            , "2E+06"
+            , ".5"
+            , "+7"
             ]
         for_ validNums \s -> do
           parseNumVal s `shouldSatisfy` isValid
